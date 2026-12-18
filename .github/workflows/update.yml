@@ -1,0 +1,30 @@
+name: Atualizar dados da B3
+on:
+  schedule:
+    - cron: "30 22 * * 1-5"   # 19h30 de Brasília, depois do pregão
+    - cron: "0 12 * * 2-6"    # 9h de Brasília, segunda tentativa
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Quantos dias para trás buscar (use 400 no primeiro preenchimento)"
+        default: "7"
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python scripts/update.py --days "${{ github.event.inputs.days || '7' }}"
+      - name: Salvar dados
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add data
+          git diff --cached --quiet || (git commit -m "Dados de $(date -u +%F)" && git push)
