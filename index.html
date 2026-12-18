@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>ShortB3 · Posições de aluguel de ações, FIIs e ETFs na B3</title>
+<meta name="description" content="Acompanhe o saldo em aberto de empréstimo de ativos (aluguel) da B3, um indicador de posições vendidas, para ações, FIIs, ETFs, BDRs e units.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f6f7f9;--card:#fff;--tx:#14181f;--mut:#667085;--bd:#e3e6eb;--ac:#d92d4b;--up:#d92d4b;--dn:#12915a}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0e1116;--card:#171b22;--tx:#e8ebf0;--mut:#8b94a3;--bd:#262c36;--ac:#ff5d78;--up:#ff5d78;--dn:#2fd08a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.w{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:0}h1 span{color:var(--ac)}
+.sub{color:var(--mut);font-size:13px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpis div{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px}
+.kpis small{color:var(--mut);display:block;font-size:12px}.kpis b{font-size:20px}
+button,input{font:inherit;color:var(--tx)}
+button{background:var(--card);border:1px solid var(--bd);border-radius:99px;padding:6px 13px;cursor:pointer}
+button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+input[type=search]{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:7px 10px;width:190px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;justify-content:space-between}
+.g{display:flex;flex-wrap:wrap;gap:6px}
+#chart{width:100%;height:auto;display:block;touch-action:pan-y}
+#tip{min-height:20px;font-size:13px;color:var(--mut)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:620px}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;color:var(--mut);cursor:pointer;user-select:none}
+tbody tr{cursor:pointer}tbody tr:hover,tr.sel{background:color-mix(in srgb,var(--ac) 9%,transparent)}
+td small{display:block;color:var(--mut);max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.note{font-size:13px;color:var(--mut)}
+.tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:99px;background:color-mix(in srgb,var(--ac) 15%,transparent);color:var(--ac)}
+.more{display:block;margin:12px auto 0}
+</style>
+</head>
+<body>
+<div class="w">
+ <h1>Short<span>B3</span></h1>
+ <div class="sub" id="meta"></div>
+ <div class="kpis" id="kpis"></div>
+
+ <div class="card">
+  <div class="bar"><div class="g" id="chips"></div><div class="g" id="rng"></div></div>
+  <div class="bar"><div><b id="ctitle"></b> <span class="tag" id="demo" hidden>dados de demonstração</span></div>
+   <div class="g"><button id="mv">R$</button><button id="mq">Quantidade</button></div></div>
+  <svg id="chart" viewBox="0 0 800 300" role="img" aria-label="Gráfico de evolução"></svg>
+  <div id="tip"></div>
+ </div>
+
+ <div class="card">
+  <div class="bar"><b id="ttl">Ativos</b><input id="q" type="search" placeholder="Buscar ativo ou empresa…"></div>
+  <div class="tw"><table><thead><tr>
+   <th data-k="t">Ativo</th><th data-k="q">Qtd. emprestada</th><th data-k="v">Saldo (R$)</th><th data-k="p">Preço médio</th><th data-k="d1">Var. 1d</th><th data-k="d30">Var. 30d</th><th>Tendência</th>
+  </tr></thead><tbody id="tb"></tbody></table></div>
+  <button class="more" id="more" hidden>Mostrar mais</button>
+ </div>
+
+ <p class="note">O que é isto: a B3 não divulga posições vendidas individuais. O dado público é o saldo em aberto de empréstimo de ativos (aluguel, BTB), por ativo, publicado diariamente com o fechamento do pregão. Ele é usado como indicador de posição short, mas inclui empréstimos feitos por outros motivos. A classificação (ações, FIIs, ETFs, BDRs, units) é estimada pelo código e pelo nome do ativo e pode ter erros. Fonte: B3, Boletim Diário. Este site é independente e não é recomendação de investimento.</p>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const cf=new Intl.NumberFormat('pt-BR',{notation:'compact',maximumFractionDigits:1});
+const pf=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const nf=new Intl.NumberFormat('pt-BR');
+const CL=['Todos','Ações','FIIs','ETFs','BDRs','Units','Outros'];
+let D,A,metric='v',sel='TOTAL',cls='Todos',rng=90,lim=100,sk='v',sd=-1,qs='',isDemo=false,cache={};
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const br=iso=>iso.split('-').reverse().join('/');
+
+function demo(){
+ let s=42;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+ const L=[['PETR4','Petrobras','Ações',38,420e6],['VALE3','Vale','Ações',62,300e6],['ITUB4','Itaú','Ações',33,150e6],['MGLU3','Magalu','Ações',9,380e6],['EMBR3','Embraer','Ações',58,60e6],['PRIO3','PRIO','Ações',46,80e6],
+ ['HGLG11','CSHG Logística','FIIs',160,2e6],['XPML11','XP Malls','FIIs',105,3e6],['KNRI11','Kinea Renda','FIIs',158,1.5e6],['MXRF11','Maxi Renda','FIIs',10,30e6],
+ ['BOVA11','iShares Ibovespa','ETFs',125,8e6],['IVVB11','iShares S&P 500','ETFs',330,1e6],['SMAL11','iShares Small Cap','ETFs',105,2e6],
+ ['KLBN11','Klabin','Units',19,40e6],['TAEE11','Taesa','Units',35,12e6],['AAPL34','Apple BDR','BDRs',60,5e6]];
+ const dates=[];let d=new Date(Date.UTC(2026,11,17));
+ while(dates.length<120){if(d.getUTCDay()%6)dates.unshift(d.toISOString().slice(0,10));d=new Date(d-864e5)}
+ const a={};
+ L.forEach(([k,n,c,p0,q0])=>{let q=q0,p=p0;a[k]={n,c,q:[],v:[]};
+  dates.forEach(()=>{q*=1+(r()-.47)*.04;p*=1+(r()-.5)*.03;a[k].q.push(Math.round(q));a[k].v.push(Math.round(q*p))})});
+ return{dates,assets:a};
+}
+async function load(){
+ try{const r=await fetch('data/history.json?h='+(Date.now()/36e5|0));if(!r.ok)throw 0;D=await r.json();if(!D.dates||!D.dates.length)throw 0}
+ catch(e){D=demo();isDemo=true}
+ A=D.assets;render();
+}
+const last=a=>{for(let i=a.length-1;i>=0;i--)if(a[i]!=null)return a[i];return null};
+const at=(a,n)=>{for(let j=a.length-1-n;j>=0;j--)if(a[j]!=null)return a[j];return null};
+const chg=(a,n)=>{const l=last(a),b=at(a,n);return(l!=null&&b)?(l/b-1)*100:null};
+const pc=x=>x==null?'–':`<span class="${x>=0?'up':'dn'}">${x>=0?'+':''}${pf.format(x)}%</span>`;
+const inF=t=>cls==='Todos'||A[t].c===cls;
+function ser(k,m){
+ if(k!=='TOTAL')return A[k][m];
+ const key=cls+m;if(cache[key])return cache[key];
+ const n=D.dates.length,o=Array(n).fill(null);
+ for(const t in A){if(!inF(t))continue;const a=A[t][m];for(let i=0;i<n;i++)if(a[i]!=null)o[i]=(o[i]||0)+a[i]}
+ return cache[key]=o;
+}
+function spark(a){
+ const p=a.slice(-30).filter(x=>x!=null);if(p.length<2)return'';
+ const mn=Math.min(...p),mx=Math.max(...p),w=90,h=24;
+ return`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline points="${p.map((y,i)=>`${(i/(p.length-1)*w).toFixed(1)},${(h-(y-mn)/((mx-mn)||1)*h).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--ac)" stroke-width="1.5"/></svg>`;
+}
+function render(){
+ $('#demo').hidden=!isDemo;
+ const n=D.dates.length;
+ $('#meta').textContent=`Fechamento de ${br(D.dates[n-1])} · ${n} pregões no histórico · ${Object.keys(A).length} ativos`;
+ $('#chips').innerHTML=CL.map(c=>`<button data-c="${c}" class="${c===cls?'on':''}">${c}</button>`).join('');
+ $('#rng').innerHTML=[[30,'30d'],[90,'90d'],[260,'1 ano']].map(([v,l])=>`<button data-r="${v}" class="${v===rng?'on':''}">${l}</button>`).join('');
+ const rows=Object.keys(A).filter(inF).map(k=>{const t=A[k],q=last(t.q),v=last(t.v);return{t:k,n:t.n,q,v,p:q?v/q:0,d1:chg(t.v,1),d30:chg(t.v,30),s:t.v}});
+ const tv=ser('TOTAL','v');
+ const top=[...rows].sort((a,b)=>b.v-a.v)[0];
+ const up=[...rows].filter(r=>r.d1!=null&&r.v>=1e6).sort((a,b)=>b.d1-a.d1)[0];
+ $('#kpis').innerHTML=`<div><small>Saldo emprestado (${cls})</small><b>R$ ${cf.format(last(tv)||0)}</b></div>
+ <div><small>Var. 1 dia</small><b>${pc(chg(tv,1))}</b></div>
+ <div><small>Maior posição</small><b>${top?top.t:'–'}</b></div>
+ <div><small>Maior alta 1d (≥ R$ 1 mi)</small><b>${up?up.t+' '+pc(up.d1):'–'}</b></div>`;
+ const f=rows.filter(r=>(r.t+' '+(r.n||'')).toUpperCase().includes(qs.toUpperCase()));
+ f.sort((a,b)=>sk==='t'?sd*a.t.localeCompare(b.t):sd*((a[sk]??-1e99)-(b[sk]??-1e99)));
+ $('#ttl').textContent=`Ativos (${f.length})`;
+ $('#tb').innerHTML=f.slice(0,lim).map(r=>`<tr data-t="${r.t}" class="${r.t===sel?'sel':''}"><td><b>${r.t}</b><small>${esc(r.n)}</small></td><td>${cf.format(r.q)}</td><td>R$ ${cf.format(r.v)}</td><td>R$ ${pf.format(r.p)}</td><td>${pc(r.d1)}</td><td>${pc(r.d30)}</td><td>${spark(r.s)}</td></tr>`).join('');
+ $('#more').hidden=f.length<=lim;
+ chart();
+}
+function chart(){
+ const m=metric,sv=$('#chart');
+ const a=ser(sel,m).slice(-rng),dt=D.dates.slice(-rng);
+ $('#ctitle').textContent=(sel==='TOTAL'?(cls==='Todos'?'Total do mercado':'Total · '+cls):sel+' · '+(A[sel].n||''))+' · '+(m==='v'?'saldo em R$':'quantidade');
+ $('#mv').className=m==='v'?'on':'';$('#mq').className=m==='q'?'on':'';
+ const pts=a.map((y,i)=>[i,y]).filter(p=>p[1]!=null);
+ if(pts.length<2){sv.innerHTML='<text x="400" y="150" text-anchor="middle" fill="currentColor">Histórico insuficiente para o gráfico</text>';return}
+ const W=800,H=300,L=56,R=12,T=12,B=28,ys=pts.map(p=>p[1]);
+ let mn=Math.min(...ys),mx=Math.max(...ys);const pad=(mx-mn)*.1||mx*.05||1;mn-=pad;mx+=pad;
+ const X=i=>L+i/(a.length-1)*(W-L-R),Y=y=>T+(1-(y-mn)/(mx-mn))*(H-T-B);
+ let g='';
+ for(let i=0;i<=4;i++){const y=mn+(mx-mn)*i/4;g+=`<line x1="${L}" x2="${W-R}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--bd)"/><text x="${L-6}" y="${Y(y)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${cf.format(y)}</text>`}
+ for(let i=0;i<=4;i++){const j=Math.round(i*(a.length-1)/4);g+=`<text x="${X(j)}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--mut)">${br(dt[j]).slice(0,5)}</text>`}
+ const line=pts.map(p=>`${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ');
+ sv.innerHTML=g+`<polygon points="${X(pts[0][0])},${H-B} ${line} ${X(pts[pts.length-1][0])},${H-B}" fill="var(--ac)" opacity=".12"/><polyline points="${line}" fill="none" stroke="var(--ac)" stroke-width="2"/><line id="cx" y1="${T}" y2="${H-B}" stroke="var(--mut)" stroke-dasharray="3" visibility="hidden"/><circle id="cd" r="4" fill="var(--ac)" visibility="hidden"/>`;
+ sv.onpointermove=e=>{
+  const rc=sv.getBoundingClientRect(),x=(e.clientX-rc.left)/rc.width*W;
+  let best=pts[0],bd=1e9;pts.forEach(p=>{const d=Math.abs(X(p[0])-x);if(d<bd){bd=d;best=p}});
+  const cx=$('#cx'),cd=$('#cd');cx.setAttribute('x1',X(best[0]));cx.setAttribute('x2',X(best[0]));cx.setAttribute('visibility','visible');
+  cd.setAttribute('cx',X(best[0]));cd.setAttribute('cy',Y(best[1]));cd.setAttribute('visibility','visible');
+  $('#tip').textContent=`${br(dt[best[0]])} · ${m==='v'?'R$ ':''}${nf.format(best[1])}`;
+ };
+ sv.onpointerleave=()=>{$('#tip').textContent='';['#cx','#cd'].forEach(s=>$(s)&&$(s).setAttribute('visibility','hidden'))};
+}
+$('#chips').onclick=e=>{const c=e.target.dataset.c;if(!c)return;cls=c;lim=100;if(sel!=='TOTAL'&&!inF(sel))sel='TOTAL';render()};
+$('#rng').onclick=e=>{const r=e.target.dataset.r;if(!r)return;rng=+r;render()};
+$('#mv').onclick=()=>{metric='v';chart()};$('#mq').onclick=()=>{metric='q';chart()};
+$('#q').oninput=e=>{qs=e.target.value;lim=100;render()};
+$('#more').onclick=()=>{lim+=200;render()};
+document.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k;sd=sk===k?-sd:(k==='t'?1:-1);sk=k;render()});
+$('#tb').onclick=e=>{const tr=e.target.closest('tr');if(!tr)return;sel=tr.dataset.t;render();$('#chart').scrollIntoView({behavior:'smooth',block:'center'})};
+$('#ctitle').onclick=()=>{sel='TOTAL';render()};
+load();
+</script>
+</body>
+</html>
