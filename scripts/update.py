@@ -26,9 +26,10 @@ def classify(tk, company, typ):
     s = f"{company} {typ}".upper()
     m = re.search(r"(\d+)$", tk)
     n = int(m.group(1)) if m else 0
-    if "BDR" in s or n in (32, 33, 34, 35, 39):
+    if "BDR" in s or n in (31, 32, 33, 34, 35, 39):
         return "BDRs"
-    if "ETF" in s or "ISHARES" in s or tk[:4] in ETF_PREFIX:
+    if ("ETF" in s or "ISHARES" in s or tk[:4] in ETF_PREFIX or "FUNDO DE ÍNDICE" in s
+            or "FUNDO DE INDICE" in s or "FDO IND" in s or "INDEX" in s):
         return "ETFs"
     if n == 11:
         return "Units" if (tk in UNITS or "UNIT" in s or "UNT" in s) else "FIIs"
@@ -114,11 +115,17 @@ def main():
         print(f"{ref}: {len(recs)} linhas; TYPE = {dict(Counter(str(r.get('TYPE')) for r in recs).most_common(8))}")
         add_day(h, ref, aggregate(recs))
         added += 1
-    if not added:
+    reclass = 0
+    for tk, a in h["assets"].items():  # reaplica a classificação (corrige regras novas no histórico já salvo)
+        c = classify(tk, a["n"], "")
+        if c != a["c"]:
+            a["c"], reclass = c, reclass + 1
+    if not added and not reclass:
         print("Nada novo.")
         return
     trim(h)
     h["updated"] = h["dates"][-1]
+    print(f"Reclassificados: {reclass}")
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(json.dumps(h, ensure_ascii=False, separators=(",", ":")))
     print(f"Salvo: {len(h['dates'])} dias, {len(h['assets'])} ativos (+{added} dias).")
