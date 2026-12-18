@@ -87,9 +87,15 @@ function demo(){
   dates.forEach(()=>{q*=1+(r()-.47)*.04;p*=1+(r()-.5)*.03;a[k].q.push(Math.round(q));a[k].v.push(Math.round(q*p))})});
  return{dates,assets:a};
 }
+async function get(u){const r=await fetch(u);if(!r.ok)throw 0;const d=await r.json();if(!d.dates||!d.dates.length)throw 0;return d}
 async function load(){
- try{const r=await fetch('data/history.json?h='+(Date.now()/36e5|0));if(!r.ok)throw 0;D=await r.json();if(!D.dates||!D.dates.length)throw 0}
- catch(e){D=demo();isDemo=true}
+ const t=Date.now()/36e5|0,m=location.hostname.match(/^(.+)\.github\.io$/),repo=location.pathname.split('/')[1];
+ const srcs=['data/history.json?h='+t];
+ // alternativa: lê direto do repositório, caso o GitHub Pages ainda não tenha republicado o site
+ if(m&&repo)srcs.push(`https://raw.githubusercontent.com/${m[1]}/${repo}/main/data/history.json`);
+ const res=(await Promise.allSettled(srcs.map(get))).filter(r=>r.status==='fulfilled').map(r=>r.value);
+ D=res.sort((x,y)=>y.dates[y.dates.length-1].localeCompare(x.dates[x.dates.length-1]))[0];
+ if(!D){D=demo();isDemo=true}
  A=D.assets;render();
 }
 const last=a=>{for(let i=a.length-1;i>=0;i--)if(a[i]!=null)return a[i];return null};
