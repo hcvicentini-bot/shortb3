@@ -10,7 +10,13 @@ from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "data" / "history.json"
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "data" / "history.json"
+# correções manuais de classe, ex.: {"BRBI11": "Ações"} (arquivo overrides.json na raiz do repositório)
+try:
+    OVERRIDES = {k.upper(): v for k, v in json.loads((ROOT / "overrides.json").read_text()).items() if not k.startswith("_")}
+except (OSError, ValueError):
+    OVERRIDES = {}
 MAX_DAYS = 260          # pregões mantidos no histórico
 MIN_BALANCE = 200_000   # R$: ativos que nunca passaram disso saem do arquivo (mantém o site leve)
 
@@ -18,11 +24,13 @@ ETF_PREFIX = {"BOVA", "BOVB", "BOVV", "BOVX", "BBOV", "IVVB", "SMAL", "DIVO", "P
               "HASH", "QBTC", "ETHE", "XINA", "NASD", "SPXI", "ACWI", "EURP", "ECOO", "BBSD", "BRAX", "DEFI",
               "TECK", "ISUS", "UTIP", "IMAB", "IRFM", "B5P2", "FIXA", "LFTS", "LFTB", "JURO", "GOLD", "XFIX",
               "WRLD", "AGRI", "BDEF", "ESGB", "DNAI", "GENB", "URET", "MILL", "META", "SMAC", "TRIG", "BITH"}
-UNITS = {"KLBN11", "TAEE11", "SANB11", "ALUP11", "BPAC11", "SAPR11", "ENGI11", "SULA11", "TIET11",
+UNITS = {"BRBI11", "KLBN11", "TAEE11", "SANB11", "ALUP11", "BPAC11", "SAPR11", "ENGI11", "SULA11", "TIET11",
          "IGTI11", "RNEW11", "BIDI11", "GETT11", "CPLE11"}
 
 
 def classify(tk, company, typ):
+    if tk in OVERRIDES:
+        return OVERRIDES[tk]
     s = f"{company} {typ}".upper()
     m = re.search(r"(\d+)$", tk)
     n = int(m.group(1)) if m else 0
