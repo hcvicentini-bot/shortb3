@@ -1,5 +1,7 @@
 name: Atualizar dados da B3
 on:
+  push:
+    paths: ["overrides.json"]   # editar as correções manuais atualiza o site sozinho
   schedule:
     - cron: "30 22 * * 1-5"   # 19h30 de Brasília, depois do pregão
     - cron: "0 12 * * 2-6"    # 9h de Brasília, segunda tentativa
