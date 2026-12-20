@@ -1,4 +1,18 @@
 {
   "_exemplo": "Para corrigir um ativo, adicione uma linha como \"ABCD11\": \"Ações\". Classes: Ações, FIIs, ETFs, BDRs, Units, Outros",
-  "BRBI11": "Units"
+  "BRBI11": "Units",
+  "TUDO11": "ETFs",
+  "DOLB11": "ETFs",
+  "RVDI11": "ETFs",
+  "HIGH11": "ETFs",
+  "VTBR11": "ETFs",
+  "ETHY11": "ETFs",
+  "QETH11": "ETFs",
+  "BZEQ11": "ETFs",
+  "AUVP11": "ETFs",
+  "DIGY11": "ETFs",
+  "HTEK11": "ETFs",
+  "QSOL11": "ETFs",
+  "VTUS11": "ETFs",
+  "CDIB11": "ETFs"
 }
