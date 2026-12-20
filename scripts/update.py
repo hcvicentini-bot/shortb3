@@ -28,6 +28,27 @@ UNITS = {"BRBI11", "KLBN11", "TAEE11", "SANB11", "ALUP11", "BPAC11", "SAPR11", "
          "IGTI11", "RNEW11", "BIDI11", "GETT11", "CPLE11"}
 
 
+def canon(tk):
+    """A B3 usa códigos como CDIBETF11 no arquivo de empréstimo; nas corretoras o ETF é CDIB11."""
+    m = re.fullmatch(r"([A-Z0-9]{3,5})ETF11", tk)
+    return m.group(1) + "11" if m else tk
+
+
+def merge_renamed(h):
+    """Renomeia, no histórico já salvo, os códigos antigos (XXXXETF11 → XXXX11). Devolve quantos mudaram."""
+    n = 0
+    for old in [t for t in h["assets"] if canon(t) != t]:
+        a, new = h["assets"].pop(old), canon(old)
+        b = h["assets"].get(new)
+        if b is None:
+            h["assets"][new] = a
+        else:
+            for k in ("q", "v"):
+                b[k] = [x if y is None else (y if x is None else x + y) for x, y in zip(b[k], a[k])]
+        n += 1
+    return n
+
+
 def classify(tk, company, typ):
     if tk in OVERRIDES:
         return OVERRIDES[tk]
@@ -70,7 +91,7 @@ def fetch_day(d):
 def aggregate(recs):
     rows = {}
     for r in recs:
-        tk = str(r.get("TCKR_SYMB") or "").strip().upper()
+        tk = canon(str(r.get("TCKR_SYMB") or "").strip().upper())
         if not tk:
             continue
         name = str(r.get("COMPANY") or "").strip()
@@ -123,7 +144,7 @@ def main():
         print(f"{ref}: {len(recs)} linhas; TYPE = {dict(Counter(str(r.get('TYPE')) for r in recs).most_common(8))}")
         add_day(h, ref, aggregate(recs))
         added += 1
-    reclass = 0
+    reclass = merge_renamed(h)
     for tk, a in h["assets"].items():  # reaplica a classificação (corrige regras novas no histórico já salvo)
         c = classify(tk, a["n"], "")
         if c != a["c"]:
